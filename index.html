@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Micro-Break Pod</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── RESET & TOKENS ─────────────────────────────────── */
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0b0f0e;
+      --surface:#131a17;
+      --surface2:#1a2420;
+      --border:rgba(255,255,255,0.07);
+      --border2:rgba(255,255,255,0.13);
+      --text:#e8ede9;
+      --text2:#8fa68d;
+      --text3:#546350;
+      --green:#4ade80;
+      --green-dim:#2d6b43;
+      --green-glow:rgba(74,222,128,0.15);
+      --amber:#f5a623;
+      --amber-dim:rgba(245,166,35,0.12);
+      --blue:#7ecbff;
+      --blue-dim:rgba(126,203,255,0.10);
+      --purple:#c4b5fd;
+      --purple-dim:rgba(196,181,253,0.10);
+      --red:#ff6b6b;
+      --radius:16px;
+      --radius-sm:10px;
+      --font-display:'DM Serif Display', Georgia, serif;
+      --font-body:'DM Sans', sans-serif;
+
+      /* active session colors - mutated by JS */
+      --session-accent:#4ade80;
+      --session-glow:rgba(74,222,128,0.2);
+      --session-bg:#0b0f0e;
+    }
+
+    html,body{height:100%;overflow:hidden}
+    body{
+      font-family:var(--font-body);
+      background:var(--bg);
+      color:var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+    }
+
+    /* ── APP SHELL ─────────────────────────────────────── */
+    #app{
+      width:100%;
+      max-width:480px;
+      min-height:100dvh;
+      display:flex;
+      flex-direction:column;
+      position:relative;
+      overflow:hidden;
+    }
+
+    /* ── AMBIENT BG ────────────────────────────────────── */
+    #ambient{
+      position:fixed;inset:0;z-index:0;
+      transition:background 2s ease, opacity 1.5s ease;
+      pointer-events:none;
+    }
+
+    /* ── SCREENS ───────────────────────────────────────── */
+    .screen{
+      position:absolute;inset:0;z-index:1;
+      display:flex;flex-direction:column;
+      padding:0;
+      opacity:0;pointer-events:none;
+      transition:opacity 0.5s ease, transform 0.5s ease;
+      transform:translateY(12px);
+    }
+    .screen.active{
+      opacity:1;pointer-events:all;transform:translateY(0);
+    }
+    .screen.out{
+      opacity:0;transform:translateY(-12px);
+    }
+
+    /* ── SCREEN: HOME ──────────────────────────────────── */
+    #screen-home{
+      padding:48px 28px 36px;
+      justify-content:space-between;
+    }
+    .home-header{
+      display:flex;justify-content:space-between;align-items:flex-start;
+    }
+    .logo{
+      font-family:var(--font-display);
+      font-size:15px;color:var(--text2);
+      letter-spacing:0.04em;
+    }
+    .pod-id{
+      font-size:12px;color:var(--text3);
+      background:var(--surface);
+      border:1px solid var(--border);
+      padding:4px 10px;border-radius:20px;
+    }
+
+    .home-hero{
+      flex:1;display:flex;flex-direction:column;
+      justify-content:center;align-items:flex-start;
+      padding:2rem 0;
+    }
+    .home-eyebrow{
+      font-size:11px;letter-spacing:0.14em;text-transform:uppercase;
+      color:var(--green);margin-bottom:1.1rem;
+      display:flex;align-items:center;gap:8px;
+    }
+    .home-eyebrow::before{
+      content:'';display:block;width:6px;height:6px;
+      border-radius:50%;background:var(--green);
+      box-shadow:0 0 8px var(--green);
+      animation:blink 2s ease-in-out infinite;
+    }
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+    .home-title{
+      font-family:var(--font-display);
+      font-size:clamp(2.6rem,8vw,3.4rem);
+      line-height:1.05;
+      letter-spacing:-0.01em;
+      color:var(--text);
+      margin-bottom:1.4rem;
+    }
+    .home-title em{
+      font-style:italic;color:var(--text2);
+    }
+    .home-desc{
+      font-size:15px;color:var(--text2);
+      line-height:1.7;max-width:340px;
+      margin-bottom:2.5rem;
+    }
+
+    .btn-enter{
+      display:inline-flex;align-items:center;gap:10px;
+      background:var(--green);color:#0b1a10;
+      border:none;border-radius:50px;
+      font-family:var(--font-body);font-weight:500;font-size:15px;
+      padding:14px 28px;cursor:pointer;
+      transition:all 0.2s;
+      box-shadow:0 0 24px rgba(74,222,128,0.3);
+    }
+    .btn-enter:hover{
+      transform:translateY(-2px);
+      box-shadow:0 4px 32px rgba(74,222,128,0.45);
+    }
+    .btn-enter svg{transition:transform 0.2s}
+    .btn-enter:hover svg{transform:translateX(3px)}
+
+    .home-stats{
+      display:grid;grid-template-columns:repeat(3,1fr);
+      gap:1px;border:1px solid var(--border);border-radius:var(--radius);
+      overflow:hidden;background:var(--border);
+    }
+    .stat-item{
+      background:var(--surface);padding:16px 14px;text-align:center;
+    }
+    .stat-val{
+      font-family:var(--font-display);
+      font-size:22px;color:var(--text);margin-bottom:3px;
+    }
+    .stat-lbl{font-size:11px;color:var(--text3)}
+
+    /* ── SCREEN: CONFIGURE ────────────────────────────── */
+    #screen-config{padding:0}
+    .config-scroll{
+      height:100dvh;overflow-y:auto;padding:48px 28px 36px;
+      scrollbar-width:none;
+    }
+    .config-scroll::-webkit-scrollbar{display:none}
+
+    .back-btn{
+      display:inline-flex;align-items:center;gap:6px;
+      background:none;border:none;color:var(--text2);
+      font-family:var(--font-body);font-size:13px;cursor:pointer;
+      padding:0;margin-bottom:2rem;transition:color 0.2s;
+    }
+    .back-btn:hover{color:var(--text)}
+
+    .config-title{
+      font-family:var(--font-display);
+      font-size:2rem;margin-bottom:0.4rem;
+    }
+    .config-sub{font-size:14px;color:var(--text2);margin-bottom:2.5rem}
+
+    .config-section{margin-bottom:2.2rem}
+    .cfg-label{
+      font-size:11px;letter-spacing:0.12em;text-transform:uppercase;
+      color:var(--text3);margin-bottom:0.9rem;
+    }
+
+    /* Duration pills */
+    .duration-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .dur-card{
+      border:1px solid var(--border2);border-radius:var(--radius);
+      background:var(--surface);padding:18px 16px;cursor:pointer;
+      transition:all 0.2s;position:relative;overflow:hidden;
+    }
+    .dur-card:hover{border-color:var(--green-dim);background:var(--surface2)}
+    .dur-card.selected{border-color:var(--green);background:rgba(74,222,128,0.06)}
+    .dur-card.selected::after{
+      content:'';position:absolute;top:10px;right:10px;
+      width:8px;height:8px;border-radius:50%;background:var(--green);
+      box-shadow:0 0 6px var(--green);
+    }
+    .dur-mins{
+      font-family:var(--font-display);font-size:2rem;color:var(--text);
+      line-height:1;margin-bottom:4px;
+    }
+    .dur-unit{font-size:12px;color:var(--text2)}
+    .dur-desc{font-size:12px;color:var(--text3);margin-top:6px}
+
+    /* Vibe / atmosphere */
+    .vibe-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .vibe-card{
+      border:1px solid var(--border);border-radius:var(--radius-sm);
+      background:var(--surface);padding:14px 10px;cursor:pointer;
+      transition:all 0.2s;text-align:center;
+    }
+    .vibe-card:hover{border-color:var(--border2)}
+    .vibe-card.selected{border-color:var(--session-accent)}
+    .vibe-icon{font-size:22px;margin-bottom:6px}
+    .vibe-name{font-size:12px;font-weight:500;color:var(--text)}
+    .vibe-mood{font-size:11px;color:var(--text3);margin-top:3px}
+
+    /* Sound */
+    .sound-list{display:flex;flex-direction:column;gap:8px}
+    .sound-item{
+      display:flex;align-items:center;gap:14px;
+      border:1px solid var(--border);border-radius:var(--radius-sm);
+      background:var(--surface);padding:14px 16px;cursor:pointer;
+      transition:all 0.2s;
+    }
+    .sound-item:hover{border-color:var(--border2)}
+    .sound-item.selected{border-color:var(--session-accent);background:var(--surface2)}
+    .sound-dot{
+      width:10px;height:10px;border-radius:50%;
+      border:1.5px solid var(--text3);flex-shrink:0;
+      transition:all 0.2s;
+    }
+    .sound-item.selected .sound-dot{
+      background:var(--session-accent);
+      border-color:var(--session-accent);
+      box-shadow:0 0 6px var(--session-accent);
+    }
+    .sound-info{flex:1}
+    .sound-name{font-size:14px;font-weight:500}
+    .sound-desc{font-size:12px;color:var(--text3);margin-top:2px}
+    .sound-wave{
+      display:flex;gap:2px;align-items:center;height:18px;
+      opacity:0;transition:opacity 0.3s;
+    }
+    .sound-item.selected .sound-wave{opacity:1}
+    .wave-bar{
+      width:3px;border-radius:2px;background:var(--session-accent);
+      animation:wave 0.8s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2){animation-delay:0.15s}
+    .wave-bar:nth-child(3){animation-delay:0.3s}
+    .wave-bar:nth-child(4){animation-delay:0.15s}
+    @keyframes wave{0%,100%{height:4px}50%{height:14px}}
+
+    /* Start CTA */
+    .btn-start{
+      width:100%;padding:16px;border-radius:50px;border:none;
+      background:var(--green);color:#0b1a10;
+      font-family:var(--font-body);font-weight:500;font-size:16px;
+      cursor:pointer;margin-top:0.5rem;
+      transition:all 0.2s;
+      box-shadow:0 0 24px rgba(74,222,128,0.25);
+    }
+    .btn-start:hover{transform:translateY(-1px);box-shadow:0 4px 32px rgba(74,222,128,0.4)}
+
+    /* ── SCREEN: SESSION (the pod experience) ─────────── */
+    #screen-session{
+      justify-content:space-between;
+      padding:48px 28px 40px;
+    }
+
+    .session-header{
+      display:flex;justify-content:space-between;align-items:center;
+    }
+    .session-vibe-label{
+      font-size:12px;color:var(--text2);
+      display:flex;align-items:center;gap:6px;
+    }
+    .session-vibe-dot{
+      width:8px;height:8px;border-radius:50%;
+      background:var(--session-accent);
+      box-shadow:0 0 8px var(--session-accent);
+    }
+    .session-end-btn{
+      background:none;border:1px solid var(--border2);border-radius:20px;
+      color:var(--text2);font-family:var(--font-body);font-size:12px;
+      padding:6px 14px;cursor:pointer;transition:all 0.2s;
+    }
+    .session-end-btn:hover{border-color:var(--red);color:var(--red)}
+
+    /* Timer */
+    .session-center{
+      flex:1;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:2rem;
+    }
+    .timer-wrap{position:relative;width:220px;height:220px}
+    .timer-svg{width:100%;height:100%;transform:rotate(-90deg)}
+    .timer-track{fill:none;stroke:rgba(255,255,255,0.05);stroke-width:3}
+    .timer-arc{
+      fill:none;
+      stroke:var(--session-accent);
+      stroke-width:3;stroke-linecap:round;
+      stroke-dasharray:659;stroke-dashoffset:0;
+      transition:stroke-dashoffset 1s linear, stroke 1.5s ease;
+      filter:drop-shadow(0 0 6px var(--session-accent));
+    }
+    .timer-center{
+      position:absolute;inset:0;
+      display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:4px;
+    }
+    .timer-time{
+      font-family:var(--font-display);
+      font-size:clamp(2.8rem,10vw,3.6rem);
+      color:var(--text);letter-spacing:-0.02em;
+      font-variant-numeric:tabular-nums;
+    }
+    .timer-phase{font-size:12px;color:var(--text2)}
+
+    /* Breathing ring */
+    .breath-ring-wrap{
+      position:relative;width:80px;height:80px;
+      transition:opacity 0.5s;
+    }
+    .breath-ring-wrap.hidden{opacity:0;pointer-events:none}
+    .breath-svg{width:100%;height:100%}
+    .breath-track{fill:none;stroke:rgba(255,255,255,0.06);stroke-width:2}
+    .breath-arc{
+      fill:none;stroke:var(--session-accent);stroke-width:2;stroke-linecap:round;
+      stroke-dasharray:220;stroke-dashoffset:220;
+      transition:stroke-dashoffset 4s ease-in-out, stroke 1.5s ease;
+      opacity:0.6;
+    }
+    .breath-label{
+      position:absolute;inset:0;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:2px;
+    }
+    .breath-word{font-size:10px;color:var(--text2);text-align:center;line-height:1.3}
+    .breath-count{font-size:16px;font-weight:500;color:var(--session-accent)}
+
+    /* Sound indicator */
+    .sound-indicator{
+      display:flex;align-items:center;gap:6px;
+      font-size:12px;color:var(--text3);
+    }
+    .sound-bars{display:flex;gap:2px;align-items:center}
+    .s-bar{
+      width:2px;border-radius:1px;
+      background:var(--session-accent);opacity:0.5;
+      animation:wave 0.9s ease-in-out infinite;
+    }
+    .s-bar:nth-child(2){animation-delay:0.2s}
+    .s-bar:nth-child(3){animation-delay:0.4s}
+
+    /* Session bottom */
+    .session-bottom{
+      display:flex;flex-direction:column;align-items:center;gap:16px;
+    }
+    .session-progress-bar{
+      width:100%;height:2px;
+      background:var(--border);border-radius:2px;overflow:hidden;
+    }
+    .session-progress-fill{
+      height:100%;background:var(--session-accent);
+      border-radius:2px;transition:width 1s linear;
+      box-shadow:0 0 8px var(--session-accent);
+    }
+    .session-hint{font-size:12px;color:var(--text3);text-align:center}
+
+    /* ── SCREEN: DONE ─────────────────────────────────── */
+    #screen-done{
+      padding:48px 28px 40px;
+      justify-content:center;align-items:center;
+      text-align:center;gap:1.5rem;
+    }
+    .done-ring{
+      width:90px;height:90px;position:relative;
+    }
+    .done-ring svg{width:100%;height:100%}
+    .done-check-circle{
+      fill:none;stroke:var(--green);stroke-width:2;
+      stroke-dasharray:283;stroke-dashoffset:283;
+      transition:stroke-dashoffset 0.8s ease 0.2s;
+    }
+    .done-check-circle.drawn{stroke-dashoffset:0}
+    .done-check{
+      stroke:var(--green);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;
+      fill:none;
+      stroke-dasharray:30;stroke-dashoffset:30;
+      transition:stroke-dashoffset 0.4s ease 0.8s;
+    }
+    .done-check.drawn{stroke-dashoffset:0}
+
+    .done-title{
+      font-family:var(--font-display);
+      font-size:2rem;color:var(--text);
+    }
+    .done-sub{font-size:15px;color:var(--text2);line-height:1.7;max-width:300px}
+    .done-stat{
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:var(--radius);padding:16px 24px;
+      font-size:13px;color:var(--text2);
+    }
+    .done-stat strong{color:var(--green);font-size:15px}
+
+    .done-actions{
+      display:flex;flex-direction:column;gap:10px;width:100%;
+    }
+    .btn-again{
+      width:100%;padding:14px;border-radius:50px;border:none;
+      background:var(--green);color:#0b1a10;
+      font-family:var(--font-body);font-weight:500;font-size:15px;
+      cursor:pointer;transition:all 0.2s;
+    }
+    .btn-again:hover{transform:translateY(-1px)}
+    .btn-home{
+      width:100%;padding:13px;border-radius:50px;
+      background:none;border:1px solid var(--border2);
+      color:var(--text2);font-family:var(--font-body);font-size:15px;
+      cursor:pointer;transition:all 0.2s;
+    }
+    .btn-home:hover{border-color:var(--text2);color:var(--text)}
+
+    /* ── SESSION USE COUNT (local storage) ─────────────── */
+    .use-count-badge{
+      font-size:11px;color:var(--text3);
+      background:var(--surface);border:1px solid var(--border);
+      padding:3px 10px;border-radius:12px;
+      display:inline-block;margin-top:0.5rem;
+    }
+  </style>
+</head>
+<body>
+<div id="ambient"></div>
+<div id="app">
+
+  <!-- ── HOME SCREEN ───────────────────────────────────── -->
+  <div class="screen active" id="screen-home">
+    <div class="home-header">
+      <span class="logo">Micro-Break Pod</span>
+      <span class="pod-id" id="pod-id">Pod #—</span>
+    </div>
+
+    <div class="home-hero">
+      <div class="home-eyebrow">Available now</div>
+      <h1 class="home-title">Reset.<br><em>Refocus.</em><br>Return.</h1>
+      <p class="home-desc">A structured 5 or 10-minute recovery session to clear mental fatigue between your classes, meetings, and commitments.</p>
+      <button class="btn-enter" id="btn-enter">
+        Enter Pod
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="use-count-badge" id="home-use-count"></span>
+    </div>
+
+    <div class="home-stats">
+      <div class="stat-item">
+        <div class="stat-val">5–10</div>
+        <div class="stat-lbl">min sessions</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val" id="total-sessions-stat">0</div>
+        <div class="stat-lbl">sessions today</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val">IIM K</div>
+        <div class="stat-lbl">campus</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CONFIG SCREEN ────────────────────────────────── -->
+  <div class="screen" id="screen-config">
+    <div class="config-scroll">
+      <button class="back-btn" id="cfg-back">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Back
+      </button>
+      <h2 class="config-title">Set up your break.</h2>
+      <p class="config-sub">Choose what works best for you right now.</p>
+
+      <!-- Duration -->
+      <div class="config-section">
+        <div class="cfg-label">How long?</div>
+        <div class="duration-grid">
+          <div class="dur-card selected" data-mins="5">
+            <div class="dur-mins">5</div>
+            <div class="dur-unit">minutes</div>
+            <div class="dur-desc">Quick reset between tasks</div>
+          </div>
+          <div class="dur-card" data-mins="10">
+            <div class="dur-mins">10</div>
+            <div class="dur-unit">minutes</div>
+            <div class="dur-desc">Deeper recovery session</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vibe -->
+      <div class="config-section">
+        <div class="cfg-label">Atmosphere</div>
+        <div class="vibe-grid">
+          <div class="vibe-card selected" data-vibe="forest" data-accent="#4ade80" data-bg="radial-gradient(ellipse at 30% 60%, rgba(34,85,34,0.55) 0%, #060c06 70%)">
+            <div class="vibe-icon">🌿</div>
+            <div class="vibe-name">Forest</div>
+            <div class="vibe-mood">Calm, grounded</div>
+          </div>
+          <div class="vibe-card" data-vibe="amber" data-accent="#f5a623" data-bg="radial-gradient(ellipse at 60% 30%, rgba(90,55,10,0.6) 0%, #0a0803 70%)">
+            <div class="vibe-icon">🕯️</div>
+            <div class="vibe-name">Candlelight</div>
+            <div class="vibe-mood">Warm, cosy</div>
+          </div>
+          <div class="vibe-card" data-vibe="ocean" data-accent="#7ecbff" data-bg="radial-gradient(ellipse at 50% 70%, rgba(10,40,80,0.65) 0%, #060810 70%)">
+            <div class="vibe-icon">🌊</div>
+            <div class="vibe-name">Ocean</div>
+            <div class="vibe-mood">Open, clear</div>
+          </div>
+          <div class="vibe-card" data-vibe="night" data-accent="#c4b5fd" data-bg="radial-gradient(ellipse at 40% 40%, rgba(40,25,80,0.55) 0%, #06060f 70%)">
+            <div class="vibe-icon">🌙</div>
+            <div class="vibe-name">Night</div>
+            <div class="vibe-mood">Deep, quiet</div>
+          </div>
+          <div class="vibe-card" data-vibe="minimal" data-accent="#e8ede9" data-bg="radial-gradient(ellipse at 50% 50%, rgba(30,35,30,0.4) 0%, #0b0f0e 70%)">
+            <div class="vibe-icon">◎</div>
+            <div class="vibe-name">Minimal</div>
+            <div class="vibe-mood">Clean, focused</div>
+          </div>
+          <div class="vibe-card" data-vibe="sunrise" data-accent="#ff9a5c" data-bg="radial-gradient(ellipse at 50% 80%, rgba(120,50,20,0.55) 0%, #0a0604 70%)">
+            <div class="vibe-icon">🌅</div>
+            <div class="vibe-name">Sunrise</div>
+            <div class="vibe-mood">Energising</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sound -->
+      <div class="config-section">
+        <div class="cfg-label">Sound</div>
+        <div class="sound-list">
+          <div class="sound-item selected" data-sound="silence">
+            <div class="sound-dot"></div>
+            <div class="sound-info">
+              <div class="sound-name">Silence</div>
+              <div class="sound-desc">Pure quiet</div>
+            </div>
+            <div class="sound-wave">
+              <div class="wave-bar" style="height:4px"></div>
+              <div class="wave-bar" style="height:4px"></div>
+              <div class="wave-bar" style="height:4px"></div>
+              <div class="wave-bar" style="height:4px"></div>
+            </div>
+          </div>
+          <div class="sound-item" data-sound="rain">
+            <div class="sound-dot"></div>
+            <div class="sound-info">
+              <div class="sound-name">Rain</div>
+              <div class="sound-desc">Soft rainfall on leaves</div>
+            </div>
+            <div class="sound-wave">
+              <div class="wave-bar"></div><div class="wave-bar"></div>
+              <div class="wave-bar"></div><div class="wave-bar"></div>
+            </div>
+          </div>
+          <div class="sound-item" data-sound="brown">
+            <div class="sound-dot"></div>
+            <div class="sound-info">
+              <div class="sound-name">Brown Noise</div>
+              <div class="sound-desc">Deep, low frequency hum</div>
+            </div>
+            <div class="sound-wave">
+              <div class="wave-bar"></div><div class="wave-bar"></div>
+              <div class="wave-bar"></div><div class="wave-bar"></div>
+            </div>
+          </div>
+          <div class="sound-item" data-sound="breath">
+            <div class="sound-dot"></div>
+            <div class="sound-info">
+              <div class="sound-name">Breathing Guide</div>
+              <div class="sound-desc">4-2-4 guided rhythm</div>
+            </div>
+            <div class="sound-wave">
+              <div class="wave-bar"></div><div class="wave-bar"></div>
+              <div class="wave-bar"></div><div class="wave-bar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-start" id="btn-start">Begin Session</button>
+    </div>
+  </div>
+
+  <!-- ── SESSION SCREEN ───────────────────────────────── -->
+  <div class="screen" id="screen-session">
+    <div class="session-header">
+      <div class="session-vibe-label">
+        <div class="session-vibe-dot"></div>
+        <span id="session-vibe-name">Forest</span>
+      </div>
+      <button class="session-end-btn" id="btn-end">End session</button>
+    </div>
+
+    <div class="session-center">
+      <div class="timer-wrap">
+        <svg class="timer-svg" viewBox="0 0 220 220">
+          <circle class="timer-track" cx="110" cy="110" r="105"/>
+          <circle class="timer-arc" id="timer-arc" cx="110" cy="110" r="105"/>
+        </svg>
+        <div class="timer-center">
+          <div class="timer-time" id="timer-display">05:00</div>
+          <div class="timer-phase" id="timer-phase">finding your rhythm</div>
+        </div>
+      </div>
+
+      <div class="breath-ring-wrap hidden" id="breath-ring-wrap">
+        <svg class="breath-svg" viewBox="0 0 80 80">
+          <circle class="breath-track" cx="40" cy="40" r="35"/>
+          <circle class="breath-arc" id="breath-arc" cx="40" cy="40" r="35"
+                  transform="rotate(-90 40 40)"/>
+        </svg>
+        <div class="breath-label">
+          <div class="breath-word" id="breath-word">breathe<br>in</div>
+          <div class="breath-count" id="breath-count">4</div>
+        </div>
+      </div>
+
+      <div class="sound-indicator" id="sound-indicator" style="display:none">
+        <div class="sound-bars">
+          <div class="s-bar" style="height:4px"></div>
+          <div class="s-bar" style="height:8px"></div>
+          <div class="s-bar" style="height:5px"></div>
+        </div>
+        <span id="sound-label-text">Rain</span>
+      </div>
+    </div>
+
+    <div class="session-bottom">
+      <div class="session-progress-bar">
+        <div class="session-progress-fill" id="progress-fill" style="width:100%"></div>
+      </div>
+      <div class="session-hint" id="session-hint">You're doing great. Let your mind wander.</div>
+    </div>
+  </div>
+
+  <!-- ── DONE SCREEN ───────────────────────────────────── -->
+  <div class="screen" id="screen-done">
+    <div class="done-ring">
+      <svg viewBox="0 0 90 90">
+        <circle class="done-check-circle" id="done-circle" cx="45" cy="45" r="42"/>
+        <path class="done-check" id="done-checkmark" d="M28 45 L40 57 L62 33"/>
+      </svg>
+    </div>
+    <h2 class="done-title">Session complete.</h2>
+    <p class="done-sub">Your mind has had a moment to rest. Return to your next task with more clarity than before.</p>
+    <div class="done-stat" id="done-stat">
+      You've completed <strong id="done-session-count">1 session</strong> today.
+    </div>
+    <div class="done-actions">
+      <button class="btn-again" id="btn-again">Take another break</button>
+      <button class="btn-home" id="btn-home-done">Back to pod home</button>
+    </div>
+  </div>
+
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>
